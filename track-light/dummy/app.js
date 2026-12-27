@@ -15,7 +15,14 @@ const TAMBAH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M8 2
 let P = null;
 try { P = buatPanggung($('#stage'), innerWidth <= 820 || (navigator.deviceMemory || 8) < 4); } catch (e) { console.error(e); }
 
-let S = H.awal('tamu'), G = H.susun(S), J = H.rincianJalur(S);
+/** Rakitan pembuka: 6 track dan 9 lampu, supaya cahayanya langsung terlihat. Pengunjung bebas mengubah atau mengosongkannya. */
+function contoh() {
+  let s = H.awal('tamu', 4, []); for (const e of [[[1, 0, 0], [1, 1, 0]], [[1, 1, 0], [1, 2, 0]]]) { const h = H.tambahTrack(s, e); if (!h.ok) return H.awal('tamu'); s = h.s; }
+  for (const [t, rel, pos] of [['tr-spot-9', 0, 520], ['tr-spot-9', 1, 330], ['tr-grille-12', 1, 780], ['tr-grille-12', 2, 280], ['tr-spot-9', 2, 660], ['tr-grille-12', 2, 880], ['tr-spot-9', 3, 720], ['tr-spot-9', 4, 560], ['tr-spot-9', 5, 440]]) { const h = H.tambah(s, t, rel, pos); if (h.ok) s = h.s; }
+  s = H.pindah(s, s.pos.x, s.pos.y - 750).s;
+  const g = H.susun(s); s.lampu.forEach((l) => { if (H.LAMPU[l.tipe].jenis !== 'spot') return; if (g.rel[l.rel].u[0]) { l.arah = 270; l.miring = 32; } else { l.arah = 90; l.miring = 38; } }); return s; // deret depan menyorot dinding belakang
+}
+let S = contoh(), G = H.susun(S), J = H.rincianJalur(S);
 let ukuranSendiri = false, calon = H.calonTrack(S), siap = 'tr-grille-12', terpilih = null, siang = false, nyala = true, pandang = null, lepasCon = false;
 const riwayat = [];
 let kotor = true, mulaiAlir = 0;
@@ -39,9 +46,11 @@ function terap(h, { catat = true, seret = false } = {}) {
 }
 const pilih = (id) => { terpilih = id; P?.pilih(id); kotor = true; segarSorot(); };
 
-$('[data-ruang]').innerHTML = '<button type="button" class="keping" data-k="atas">Tampak atas</button>' + Object.entries(H.RUANG).map(([k, r]) => `<button type="button" class="keping" data-k="${k}">${r.nama}</button>`).join('');
-const FOTO = P ? P.foto(120, 64) : {};
-$('[data-lampu]').innerHTML = Object.entries(H.LAMPU).map(([k, l]) => `<button type="button" class="token" data-k="${k}" aria-label="${l.nama}, ${l.w} watt, ${l.p} mm"><span class="token__gbr">${FOTO[k] ? `<img src="${FOTO[k]}" alt="" draggable="false">` : ''}</span><span class="token__nama">${l.nama.replace(/ \d+$/, '').replace('Folding Grille', 'Folding <i>Grille</i>')} ${l.w}W</span><b class="token__n" hidden></b></button>`).join('') + '<button type="button" class="token token--hapus" data-k="hapus"><span class="token__gbr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span><span class="token__nama">Lepas</span></button>';
+const TAMPILAN = [['atas', 'Tampak atas'], ...Object.entries(H.RUANG).map(([k, r]) => [k, r.nama])];
+$('[data-ruang]').innerHTML = TAMPILAN.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('');
+$('[data-tampilan]').innerHTML = TAMPILAN.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+const FOTO = P ? P.foto(150, 100) : {};
+$('[data-lampu]').innerHTML = Object.entries(H.LAMPU).map(([k, l]) => `<button type="button" class="token" data-k="${k}" aria-label="${l.nama}, ${l.w} watt, ${l.p} mm"><span class="token__gbr">${FOTO[k] ? `<img src="${FOTO[k]}" alt="" draggable="false">` : ''}</span><span class="token__nama">${l.nama.replace(/ \d+$/, '')}</span><span class="token__watt">${l.w}W</span><b class="token__n" hidden></b></button>`).join('') + '<button type="button" class="token token--hapus" data-k="hapus"><span class="token__gbr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span><span class="token__nama">Lepas</span></button>';
 
 function segarHitungan() {
   const n = G.rel.length, d = H.daftarBarang(S, harga);
@@ -50,21 +59,33 @@ function segarHitungan() {
 }
 const namaBarang = (id) => H.LAMPU[id]?.nama || H.PSU[id]?.nama || (id === 'tr-rail' ? 'Track 1 meter' : H.NAMA_CON[Object.keys(H.CON).find((k) => H.CON[k] === id)]);
 /** Baris "Tampak atas, Ruang tamu, ...": yang menyala adalah tampilan yang sedang terlihat. */
-function segarPandang() { const v = pandang === 'ruang' ? S.ruang.jenis : 'atas'; $$('[data-ruang] button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === v)); }
+function segarPandang() {
+  const ruangSaja = nama[dilihat] === 'nyala', v = pandang === 'ruang' || ruangSaja ? S.ruang.jenis : 'atas';
+  $$('[data-ruang] button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.k === v); b.hidden = ruangSaja && b.dataset.k === 'atas'; });
+  const t = $('[data-tampilan]'); t.value = v; t.options[0].hidden = t.options[0].disabled = ruangSaja; segarPetunjuk();
+}
+/** Satu baris petunjuk, mengikuti keadaan sekarang. */
+function segarPetunjuk() {
+  const k = tikus ? 'klik' : 'ketuk', K = tikus ? 'Klik' : 'Ketuk';
+  $('[data-petunjuk]').textContent = siap === 'hapus' ? `${K} lampu atau track yang ingin dilepas.` : pandang === 'ruang' ? `${H.LAMPU[siap].nama} dipilih, ${k} track untuk memasangnya.` : tegak ? `${K} plafon untuk menambah track 1 m. Pilih lampu, lalu ${k} track.` : `Pilih lampu, lalu ${k} track. Bisa juga diseret.`;
+}
+const UKUR = { L: [2000, 10000], W: [2000, 8000], H: [2400, 4000] };
 function segar() {
   const r = S.ruang, d = segarHitungan();
-  $('[data-urung]').disabled = !riwayat.length;
+  $$('[data-urung]').forEach((b) => { b.disabled = !riwayat.length; });
   segarPandang();
-  for (const k of ['L', 'W', 'H']) { const i = $('#g-' + k); i.value = r[k] / 1000; i.style.setProperty('--isi', ((i.value - i.min) / (i.max - i.min)) * 100 + '%'); $(`[data-baca="g-${k}"]`).textContent = koma(r[k] / 1000) + ' m'; }
-  $('[data-kosong]').disabled = G.rel.length === 1 && !S.lampu.length;
+  for (const k of ['L', 'W', 'H']) { const i = $('#g-' + k); if (document.activeElement !== i) i.value = koma(r[k] / 1000) + ' m'; $$(`[data-ubah="${k}"]`).forEach((b) => b.setAttribute('aria-disabled', b.dataset.d > 0 ? r[k] >= UKUR[k][1] : r[k] <= UKUR[k][0])); }
+  $('[data-plafon-teks]').textContent = [r.L, r.W, r.H].map((v) => H.m(v).replace(' m', '')).join(' x ') + ' m';
+  $$('[data-kosong]').forEach((b) => { b.disabled = G.rel.length === 1 && !S.lampu.length; });
   $('[data-jumlah-rel]').textContent = G.rel.length; $('[data-jumlah-d="-1"]').setAttribute('aria-disabled', G.rel.length < 2); $('[data-jumlah-d="1"]').setAttribute('aria-disabled', !calon.length);
-  const ikut = d.baris.filter((b) => /^tr-(con|ps)/.test(b.id)).map((b) => `${b.n} ${H.PSU[b.id]?.nama || namaBarang(b.id)}`);
-  $$('[data-otomatis]').forEach((el) => { el.innerHTML = !ikut.length ? 'Connector dan power supply dipasang otomatis.' : `<b>Terpasang otomatis</b> ${ikut.length > 1 ? ikut.slice(0, -1).join(', ') + ' dan ' + ikut.at(-1) : ikut[0]}`; });
+  const ikut = d.baris.filter((b) => /^tr-(con|ps)/.test(b.id));
+  $('[data-otomatis]').innerHTML = !ikut.length ? '<li>Belum ada</li>' : ikut.map((b) => `<li><span>${H.PSU[b.id]?.nama || namaBarang(b.id)}</span><b>${b.n}</b></li>`).join(''); $('[data-otomatis]').dataset.n = ikut.length;
   segarKeranjang(d);
   segarSiap(); segarListrik(d); segarSorot(); segarDaftar(d);
 }
 function segarSiap() {
   $$('[data-lampu] .token').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.k === siap); const el = $('.token__n', b); if (!el) return; const n = S.lampu.filter((l) => l.tipe === b.dataset.k).length; el.hidden = !n; el.textContent = n; });
+  segarPetunjuk();
 }
 const jarakPsu = (q) => { const r = G.rel[q.rel], p = r.p.map((v, i) => v + r.u[i] * q.pos); return r.u[2] ? `${koma(p[2] / 1000, 2)} m di bawah plafon` : `${koma((p[0] + S.ruang.L / 2) / 1000, 2)} m dari dinding kiri dan ${koma((p[1] + S.ruang.W / 2) / 1000, 2)} m dari dinding atas`; };
 /** panah kanan di tombol harus menggeser pemisah ke kanan (atau ke bawah) di denah, ke mana pun urutan relnya */
@@ -109,17 +130,17 @@ function checkout() {
 }
 
 const pandu = (() => {
-  const el = $('[data-pandu]'), teks = $('p', el), deret = $('[data-ruang]'); let tahap = 0, selesai = false;
+  const el = $('[data-pandu]'), teks = $('p', el), aksi = $('[data-pandu-ke]'), deret = $('[data-ruang]'), pilihan = $('[data-tampilan]'); let tahap = 0, selesai = false;
   try { selesai = !kueri.has('pandu') && localStorage.getItem('xh-rel-pandu') === '1'; } catch { /* selalu tampil */ }
-  const TEKS = { 1: 'Tekan Ruang tamu untuk melihat cahayanya di ruangan.', 2: 'Tekan Tampak atas untuk mulai merakit.' };
-  const tombol = () => $(`[data-k="${tahap === 1 ? 'tamu' : 'atas'}"]`, deret);
-  const taruh = () => { const r = tombol().getBoundingClientRect(), w = deret.getBoundingClientRect(), x = Math.max(w.left, 12), l = Math.min(w.width, innerWidth - 2 * x, 520); el.style.cssText = `left:${x}px;width:${l}px;top:${r.top - 12}px;--x:${r.left - x + r.width / 2}px`; };
-  const ke = (n) => { tahap = n; el.hidden = !n; if (n) { teks.textContent = TEKS[n]; deret.scrollLeft = 0; } $$('button', deret).forEach((x) => x.classList.toggle('is-tuju', !!n && x === tombol())); };
+  const TUJU = { 1: ['tamu', 'Ruang tamu', 'untuk melihat cahayanya di ruangan.'], 2: ['atas', 'Tampak atas', 'untuk mulai merakit.'] };
+  const tombol = () => (tegak ? pilihan : $(`[data-k="${TUJU[tahap][0]}"]`, deret));
+  const taruh = () => { const r = tombol().getBoundingClientRect(), l = Math.min(innerWidth - 24, 440), x = jepit(r.left - 16, 12, innerWidth - l - 12); el.style.cssText = `left:${x}px;width:${l}px;top:${r.bottom + 14}px;--x:${r.left - x + r.width / 2}px`; };
+  const ke = (n) => { tahap = n; el.hidden = !n; if (n) { teks.textContent = tegak ? 'Tekan ' + TUJU[n][1] + ' ' + TUJU[n][2] : `Tekan ${TUJU[n][1]} ${TUJU[n][2]}`; aksi.textContent = TUJU[n][1]; } $$('button', deret).forEach((x) => x.classList.toggle('is-tuju', !!n && !tegak && x === tombol())); };
   const tamat = () => { ke(0); selesai = true; try { localStorage.setItem('xh-rel-pandu', '1'); } catch { /* tampil lagi lain kali */ } };
   return {
     cek(b) { if (selesai) return; if (b !== 'simulasi') { if (tahap && b) tamat(); else el.hidden = true; return; } if (!tahap) ke(1); el.hidden = false; taruh(); },
-    tekan(k) { if (tahap === 1 && k !== 'atas') ke(2); else if (tahap === 2 && k === 'atas') { tamat(); pesan('Klik plafon untuk menambah track, lalu klik track untuk memasang lampu.', 6000); } },
-    lewati: tamat, get tahap() { return tahap; },
+    tekan(k) { if (tahap === 1 && k !== 'atas') ke(2); else if (tahap === 2 && k === 'atas') { tamat(); pesan(tikus ? 'Klik plafon untuk menambah track, lalu klik track untuk memasang lampu.' : 'Ketuk plafon untuk menambah track, lalu ketuk track untuk memasang lampu.', 6000); } },
+    lewati: tamat, get tahap() { return tahap; }, get tuju() { return TUJU[tahap]?.[0]; },
   };
 })();
 function teksWa(d) {
@@ -129,18 +150,30 @@ function teksWa(d) {
     ...d.baris.map((x) => `- ${barang(x.id).nama} x ${x.n} = ${rp(x.jumlah)}`), `Total: ${rp(d.total)}`].join('\n');
 }
 
+function keTampilan(k) {
+  pandang = k === 'atas' ? null : 'ruang'; putarPandang = naikPandang = 0; kotor = true; arahTunjuk(null); segarPandang(); pandu.tekan(k);
+  if (k === 'atas' || k === S.ruang.jenis) return;
+  const R = H.RUANG[k], baku = { jenis: k, L: R.L, W: R.W, H: R.H }; terap(H.ubahRuang(S, !ukuranSendiri && H.cekSusunan(S.sisi, baku).ok ? baku : { ...S.ruang, jenis: k }));
+}
+/** Ukuran plafon dalam mm, dibulatkan ke 10 cm dan dijaga di batasnya. */
+function keUkuran(k, mm) {
+  const v = jepit(Math.round(mm / 100) * 100, ...UKUR[k]); if (!Number.isFinite(v)) return segar();
+  if (v !== S.ruang[k]) { ukuranSendiri = true; terap(H.ubahRuang(S, { ...S.ruang, [k]: v })); } else segar();
+  if (mm !== v && (mm < UKUR[k][0] || mm > UKUR[k][1])) pesan(`Ukurannya antara ${koma(UKUR[k][0] / 1000)} dan ${koma(UKUR[k][1] / 1000)} m.`);
+}
+const bukaPlafon = (v) => { $('[data-plafon]').classList.toggle('is-buka', v); $('[data-buka-plafon]').setAttribute('aria-expanded', v); };
 document.addEventListener('click', (e) => {
   const t = (q) => e.target.closest(q); let el;
-  if ((el = t('[data-ruang] button'))) {
-    const k = el.dataset.k; pandang = k === 'atas' ? null : 'ruang'; putarPandang = naikPandang = 0; kotor = true; arahTunjuk(null); segarPandang(); pandu.tekan(k);
-    if (k === 'atas' || k === S.ruang.jenis) return;
-    const R = H.RUANG[k], baku = { jenis: k, L: R.L, W: R.W, H: R.H }; terap(H.ubahRuang(S, !ukuranSendiri && H.cekSusunan(S.sisi, baku).ok ? baku : { ...S.ruang, jenis: k }));
-  } else if (t('[data-kosong]')) { terap({ ok: true, s: H.ubahRuang(H.awal(S.ruang.jenis, 1, []), S.ruang).s }); pesan('Mulai dari satu track. Klik plafon untuk menambah.'); }
+  if ((el = t('[data-ruang] button'))) { keTampilan(el.dataset.k);
+  } else if (t('[data-kosong]')) { terap({ ok: true, s: H.ubahRuang(H.awal(S.ruang.jenis, 1, []), S.ruang).s }); pesan(`Mulai dari satu track. ${tikus ? 'Klik' : 'Ketuk'} plafon untuk menambah.`); }
   else if ((el = t('[data-lampu] .token'))) {
     siap = el.dataset.k; arahTunjuk(null); segarSiap();
     if (!e.detail && siap !== 'hapus') pasang(H.tambah(S, siap)); // papan ketik: Enter langsung memasang
-    else pesan(siap === 'hapus' ? 'Klik lampu atau track yang ingin dilepas.' : `Klik track untuk memasang ${H.LAMPU[siap].nama}.`);
   }
+  else if ((el = t('[data-ubah]'))) keUkuran(el.dataset.ubah, S.ruang[el.dataset.ubah] + +el.dataset.d);
+  else if (t('[data-buka-plafon]')) bukaPlafon(!$('[data-plafon]').classList.contains('is-buka'));
+  else if (t('[data-tutup-plafon]')) bukaPlafon(false);
+  else if (t('[data-pandu-ke]')) keTampilan(pandu.tuju);
   else if ((el = t('[data-putus]'))) terap(H.geserPutus(S, el.dataset.putus, +el.dataset.d));
   else if ((el = t('[data-segmen="waktu"] button'))) { siang = el.dataset.nilai === 'siang'; segarNyala(); P?.siang(siang); kotor = true; }
   else if (t('[data-sakelar]')) { nyala = !nyala; segarNyala(); P?.saklar(nyala); kotor = true; }
@@ -163,11 +196,20 @@ document.addEventListener('input', (e) => {
   const i = e.target; if (i.type !== 'range') return;
   i.style.setProperty('--isi', ((i.value - i.min) / (i.max - i.min)) * 100 + '%');
   if (!awalGeser) awalGeser = S;
-  if (i.id.startsWith('g-')) { ukuranSendiri = true; const k = i.id.slice(2), v = Math.round(i.value * 10) * 100; terap(H.ubahRuang(awalGeser, { ...awalGeser.ruang, [k]: v }), { catat: false, seret: true }); $(`[data-baca="${i.id}"]`).textContent = koma(v / 1000) + ' m'; }
   if (i.dataset.sorotK) { const s = structuredClone(S), l = s.lampu.find((x) => x.id === terpilih); l[i.dataset.sorotK] = +i.value; terap({ ok: true, s }, { catat: false, seret: true }); $(`[data-baca="${i.id}"]`).textContent = i.value + '°'; }
 });
-document.addEventListener('change', (e) => { if (e.target.type !== 'range' || !awalGeser) return; riwayat.push(awalGeser); awalGeser = null; const f = e.target.id; terap({ ok: true, s: S }, { catat: false }); $('#' + f)?.focus({ preventScroll: true }); });
+document.addEventListener('change', (e) => {
+  const i = e.target;
+  if (i.dataset.ukuran) return keUkuran(i.dataset.ukuran, parseFloat(i.value.replace(',', '.')) * (parseFloat(i.value.replace(',', '.')) > 100 ? 10 : 1000));
+  if (i.matches('[data-tampilan]')) return keTampilan(i.value);
+  if (i.matches('[data-ke]')) return $(`.langkah a[href="#${i.value}"]`).click();
+  if (i.type !== 'range' || !awalGeser) return; riwayat.push(awalGeser); awalGeser = null; const f = e.target.id; terap({ ok: true, s: S }, { catat: false }); $('#' + f)?.focus({ preventScroll: true }); });
+document.addEventListener('focusin', (e) => { if (e.target.dataset?.ukuran) e.target.select(); });
+document.addEventListener('focusout', (e) => { if (e.target.dataset?.ukuran) setTimeout(segar); });
 document.addEventListener('keydown', (e) => {
+  const u = e.target.dataset?.ukuran;
+  if (u && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); keUkuran(u, S.ruang[u] + (e.key === 'ArrowUp' ? 100 : -100)); e.target.value = koma(S.ruang[u] / 1000) + ' m'; return; }
+  if (u) { if (e.key === 'Enter') e.target.blur(); return; }
   if (!terpilih || !bagianRakit() || /INPUT|A/.test(document.activeElement?.tagName)) return;
   const l = S.lampu.find((x) => x.id === terpilih);
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); terap(H.geser(S, l.id, l.rel, l.pos + (e.key === 'ArrowLeft' ? -20 : 20))); }
@@ -182,10 +224,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function ukuran() {
   if (!P) return;
   [vw, vh] = P.ukuran(); tegak = innerWidth <= 820 || innerWidth / innerHeight < 0.8; kotor = true;
-  const nav = parseFloat(getComputedStyle(akar).getPropertyValue('--nav')), t = parseFloat(getComputedStyle(akar).getPropertyValue('--tepi')), c = parseFloat(getComputedStyle(akar).getPropertyValue('--celah'));
-  const tl = innerHeight; // bidang yang terlihat, bukan tinggi kanvas (HP: bilah alamat)
-  if (tegak) bidang = { x: 0, y: nav, w: vw, h: (tl - nav) * (innerHeight <= 700 && innerWidth <= 820 ? 0.36 : 0.41) };
-  else { const x = (vw - 2 * t - 11 * c) / 12 * 5 + 5 * c + t; bidang = { x, y: nav + 44, w: vw - x - t, h: tl - nav - 44 - 104 }; }
+  const r = $('[data-bingkai]').getBoundingClientRect(); bidang = { x: r.left, y: r.top, w: r.width, h: r.height }; segarPetunjuk();
 }
 /** tinggi terlihat sepenuh layar bila benda p x t meter harus muat di bidang, disisakan tepi piksel */
 const muatkan = (p, t, tepi) => vh / Math.min((bidang.w - 2 * tepi) / p, (bidang.h - 2 * tepi) / t);
@@ -193,17 +232,18 @@ const lensa = (f) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathU
 function kamDenah() {
   let kx = 0, kz = 0, p = P.L, t = P.W;
   if (G.dinding) { const n = G.turun / 1000, [dx, dy] = G.dinding; if (dx) { p += n; kx = dx * n / 2; } else { t += n; kz = dy * n / 2; } }
-  return { t: V(kx, P.H, kz), q: P.arahkan(V(0, 1, 0), V(0, 0, 0), V(0, 0, -1)), h: muatkan(p, t, tegak ? 30 : 58), f: 9, r: bidang };
+  return { t: V(kx, P.H, kz), q: P.arahkan(V(0, 1, 0), V(0, 0, 0), V(0, 0, -1)), h: muatkan(p, t, tegak ? 26 : Math.min(58, bidang.h * 0.11)), f: 9, r: bidang, s: tegak ? 0.02 : 0.015 };
 }
+/** Berdiri di depan ruang, lensa digeser ke atas: plafon dan track-nya mengisi separuh atas, garis tegak tetap lurus. */
 function kamRuang() {
-  const L = P.L, W = P.W, Hh = P.H, ke = V(-L * 0.03, Hh * 0.53, -W * 0.16);
-  const a = 0.36 + putarPandang, jauh = W * 0.62 + 1.1 + L * 0.16;
-  const dari = ke.clone().add(V(Math.sin(a) * jauh, 0.12 + naikPandang * jauh, Math.cos(a) * jauh));
-  const f = lensa(tegak ? 50 : 56); return { t: ke, q: P.arahkan(dari, ke), h: 2 * dari.distanceTo(ke) * Math.tan(THREE.MathUtils.degToRad(f / 2)), f, r: bidang };
+  const L = P.L, W = P.W, Hh = P.H, y = Math.min(0.9, Hh * 0.33), atas = 0.74, bawah = 0.27, sisi = (atas + bawah) / 2 * bidang.w / bidang.h;
+  const jauh = W / 2 + Math.min((Hh - y) / (atas + 0.012), (L / 2 - 0.02) / sisi);
+  const dari = V(Math.sin(putarPandang) * jauh, y + naikPandang * 3, W * 0.05 + Math.cos(putarPandang) * (jauh - W * 0.05)), ke = dari.clone().add(V(-Math.sin(putarPandang * 0.9), 0, -Math.cos(putarPandang * 0.9)).multiplyScalar(3));
+  const total = (atas + bawah) * vh / bidang.h; return { t: ke, q: P.arahkan(dari, ke), h: total * 3, f: THREE.MathUtils.radToDeg(2 * Math.atan(total / 2)), r: bidang, s: atas / (atas + bawah) - 0.5 };
 }
 function kamMaket() {
   const ke = V(0, P.H * 0.42, 0), arah = V(0.42 + putarPandang, 0.8, 0.95).normalize();
-  return { t: ke, q: P.arahkan(arah, V(0, 0, 0)), h: muatkan(P.L * 0.98 + P.W * 0.42, P.W * 0.72 + P.H * 0.72, tegak ? 6 : 10), f: 20, r: bidang };
+  return { t: ke, q: P.arahkan(arah, V(0, 0, 0)), h: muatkan(P.L * 0.98 + P.W * 0.42, P.W * 0.86 + P.H * 0.95, tegak ? 6 : 16), f: 20, r: bidang };
 }
 const kamTutor = (x, lebar, bawah = -0.42, samping = 0.25) => { const ke = V(x, P.H - 0.05, 0), f = 24; return { t: ke, q: P.arahkan(ke.clone().add(V(samping, bawah, 1)), ke), h: muatkan(lebar, tegak ? 0.2 : 0.4, tegak ? 8 : 10), f, r: bidang }; };
 const T0 = { rel: 1, con: 1, psu: 1, arus: 1, lampu: 1, lepas: 0 };
@@ -222,12 +262,12 @@ function keadaan(i, p) {
     default: return { kam: pandang === 'ruang' ? kamRuang() : kamDenah(), d: pandang === 'ruang' ? 0 : 1, m: 1, a: nama[i] === 'listrik' ? 1 : 0 };
   }
 }
-const campurKam = (a, b, t) => ({ t: a.t.clone().lerp(b.t, t), q: a.q.clone().slerp(b.q, t), h: Math.exp(lerp(Math.log(a.h), Math.log(b.h), t)), f: lerp(a.f, b.f, t), r: a.r });
+const campurKam = (a, b, t) => ({ t: a.t.clone().lerp(b.t, t), q: a.q.clone().slerp(b.q, t), h: Math.exp(lerp(Math.log(a.h), Math.log(b.h), t)), f: lerp(a.f, b.f, t), s: lerp(a.s || 0, b.s || 0, t), r: a.r });
 function sasaran() {
   let i0 = 0; const kotak = adegan.map((a, i) => { const r = a.getBoundingClientRect(); if (r.top < innerHeight) i0 = i; return r; });
   kotak.forEach((r, i) => adegan[i].classList.toggle('is-in', r.top < innerHeight * 0.55 && r.bottom > innerHeight * 0.75));
   const r = kotak[i0], p = jepit(-r.top / Math.max(r.height - innerHeight, 1)), s = i0 === 0 ? 1 : jepit(1 - r.top / innerHeight);
-  if (i0 !== dilihat && (i0 < dilihat || s > 0.02)) { dilihat = i0; pandang = null; putarPandang = naikPandang = 0; segarPandang(); pesan(''); $('[data-alat]').classList.toggle('is-daftar', nama[i0] === 'daftar'); }
+  if (i0 !== dilihat && (i0 < dilihat || s > 0.02)) { dilihat = i0; pandang = null; putarPandang = naikPandang = 0; segarPandang(); pesan(''); document.body.dataset.bagian = nama[i0]; $('[data-ke]').value = nama.indexOf('rel') <= i0 ? 'rel' : nama[i0]; bukaPlafon(false); }
   kini = i0; maju = p; serah = s;
   const kiniK = keadaan(i0, p); if (s >= 1) return { ...kiniK, tutor: !!kiniK.tut };
   const lalu = keadaan(i0 - 1, 1), t = halus(s);
@@ -244,7 +284,7 @@ function tulisLabel(daftar) {
   kolam.forEach((el, i) => {
     const l = daftar[i]; el.hidden = !l; if (!l) return;
     const kls = 'lb' + (l.kelas ? ' lb--' + l.kelas : ''); if (el.className !== kls) el.className = kls; if (el._isi !== l.isi) { el.innerHTML = l.isi; el._isi = l.isi; }
-    const lebar = el.offsetWidth, tinggi = el.offsetHeight, x = jepit(l.x, bidang.x - (tegak ? 0 : 24) + lebar / 2 + 4, vw - lebar / 2 - 6), y0 = jepit(l.y, bidang.y - 30 + tinggi / 2, bidang.y + bidang.h + 40); let y = y0;
+    const lebar = el.offsetWidth, tinggi = el.offsetHeight, x = jepit(l.x, bidang.x + lebar / 2 + 3, bidang.x + bidang.w - lebar / 2 - 3), y0 = jepit(l.y, bidang.y + tinggi / 2 + 3, bidang.y + bidang.h - tinggi / 2 - 3); let y = y0;
     for (let c = 0; c < 5 && terpakai.some((t) => Math.abs(t.x - x) < (t.l + lebar) / 2 + 4 && Math.abs(t.y - y) < (t.t + tinggi) / 2 + 2); c++) y += (l.y < bidang.y + bidang.h * 0.5 ? -1 : 1) * (tinggi + 4);
     terpakai.push({ x, y, l: lebar, t: tinggi }); if (l.tali) garis.insertAdjacentHTML('beforeend', `<line class="tali" x1="${x}" y1="${y}" x2="${l.tali[0]}" y2="${l.tali[1]}"/>`);
     el.style.transform = `translate(${(x - lebar / 2).toFixed(1)}px,${(y - tinggi / 2).toFixed(1)}px)`;
@@ -252,12 +292,12 @@ function tulisLabel(daftar) {
 }
 function label() {
   const L = [], g = [], b = nama[kini], r = S.ruang, lx = r.L / 2, ly = r.W / 2;
-  const ukur = (a, z, dx, dy, teks, geserX = 0, geserY = 0) => { const p = [a[0] + dx, a[1] + dy], q = [z[0] + dx, z[1] + dy], dt = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / dt * 5, ny = (q[0] - p[0]) / dt * 5; g.push(`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/><line x1="${p[0] - nx}" y1="${p[1] - ny}" x2="${p[0] + nx}" y2="${p[1] + ny}"/><line x1="${q[0] - nx}" y1="${q[1] - ny}" x2="${q[0] + nx}" y2="${q[1] + ny}"/>`); L.push({ x: (p[0] + q[0]) / 2 + geserX, y: (p[1] + q[1]) / 2 + geserY, isi: teks }); };
+  const ukur = (a, z, dx, dy, teks, geserX = 0, geserY = 0, kelas) => { const p = [a[0] + dx, a[1] + dy], q = [z[0] + dx, z[1] + dy], dt = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / dt * 5, ny = (q[0] - p[0]) / dt * 5; g.push(`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/><line x1="${p[0] - nx}" y1="${p[1] - ny}" x2="${p[0] + nx}" y2="${p[1] + ny}"/><line x1="${q[0] - nx}" y1="${q[1] - ny}" x2="${q[0] + nx}" y2="${q[1] + ny}"/>`); L.push({ x: (p[0] + q[0]) / 2 + geserX, y: (p[1] + q[1]) / 2 + geserY, isi: teks, kelas }); };
   if (serah > 0.85 && !P_tutor && lunak.d > 0.92) {
     const pl = (x, y) => P.diPlafon(x, y);
-    if (b === 'simulasi') { const j = tegak ? 12 : 20; const [dx, dy] = G.dinding || [0, 0], sx = dx < 0 ? 1 : -1, sy = dy < 0 ? 1 : -1; /* ukuran pindah ke sisi yang tidak dipakai dinding */ ukur(pl(-lx, sy * ly), pl(lx, sy * ly), 0, sy * j, koma(r.L / 1000) + ' m'); ukur(pl(sx * lx, -ly), pl(sx * lx, ly), sx * j, 0, koma(r.W / 1000) + ' m'); }
+    if (b === 'simulasi') { const j = tegak ? 11 : 18; const [dx, dy] = G.dinding || [0, 0], sx = dx < 0 ? 1 : -1, sy = dy < 0 ? 1 : -1; /* ukuran pindah ke sisi yang tidak dipakai dinding */ ukur(pl(-lx, sy * ly), pl(lx, sy * ly), 0, sy * j, koma(r.L / 1000) + ' m', 0, 0, 'ukur'); ukur(pl(sx * lx, -ly), pl(sx * lx, ly), sx * j, 0, koma(r.W / 1000) + ' m', 0, 0, 'ukur'); }
     if (b === 'simulasi' && siap !== 'hapus' && !(seret?.mulai && /lampu|baru|psu|rig/.test(seret.jenis))) { // tempat track berikutnya
-      const s = Math.max(6, Math.min(9, bidang.w / 60)); if (!seret?.mulai) calon.forEach((c) => { const [x, y] = pl(...c.tengah); g.push(`<path class="sambung" d="M${x - s} ${y}h${2 * s}M${x} ${y - s}v${2 * s}"/>`); });
+      const s = 5; const letakTanda = calon.map((c) => pl(...c.tengah)); if (!seret?.mulai) calon.forEach((c, i) => { const [x, y] = letakTanda[i]; if (!c.dinding && calon.some((d, k) => d.dinding && Math.hypot(letakTanda[k][0] - x, letakTanda[k][1] - y) < 18)) return; g.push(`<path class="sambung" d="M${x - s} ${y}h${2 * s}M${x} ${y - s}v${2 * s}"/>`); });
       if (tunjuk?.a) { const p = pl(...tunjuk.a), q = pl(...tunjuk.b); g.push(`<line class="bakal" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" style="stroke-width:${Math.max(8, 0.114 * Math.hypot(q[0] - p[0], q[1] - p[1]))}"/>`); }
     }
     if (b === 'simulasi' && seret?.jenis === 'rig' && seret.mulai) {
@@ -325,7 +365,7 @@ function arahTunjuk(e) {
   const k = b ? JSON.stringify(b) : ''; if (k === kunciTunjuk) return;
   kunciTunjuk = k; tunjuk = b; P?.bayangan(b?.lampu ? siap : null, b?.lampu); kotor = true;
 }
-const diPanel = (t) => t.closest?.('.copy, .alat, .pandu, .nav, .kaki, .label-panggung');
+const diPanel = (t) => t.closest?.('.copy, .alat, .kepala-demo, .pandu, .nav, .kaki, .label-panggung');
 function turun(e) {
   if (e.button || !P) return;
   const gbr = e.target.closest?.('.token:not(.token--hapus)'), pegangan = e.target.closest?.('.token__gbr');
@@ -338,7 +378,7 @@ function turun(e) {
   if (h?.jenis === 'lampu' && siap !== 'hapus') pilih(h.id);
 }
 function gerak(e) {
-  if (!seret) { const h = tikus && P && !diPanel(e.target) ? kena(e.clientX, e.clientY, false) : null; document.body.classList.toggle('is-raih', /lampu|psu|pisah/.test(h?.jenis)); document.body.classList.toggle('is-tunjuk', /track|rig/.test(h?.jenis)); arahTunjuk(e); return; }
+  if (!seret) { const h = tikus && P && !diPanel(e.target) ? kena(e.clientX, e.clientY, false) : null; document.body.classList.toggle('is-raih', /lampu|psu|pisah/.test(h?.jenis)); document.body.classList.toggle('is-tunjuk', nama[kini] === 'simulasi' && /track|rig/.test(h?.jenis)); arahTunjuk(e); return; }
   const x = e.clientX, y = e.clientY;
   if (!seret.mulai) { if (Math.hypot(x - seret.x0, y - seret.y0) < 6) return; if (seret.jenis === 'kosong' && seret.sentuh) return; seret.mulai = true; document.body.classList.add('is-seret'); if (seret.jenis === 'baru') { seret.hantu = document.createElement('div'); seret.hantu.className = 'hantu'; seret.hantu.textContent = H.LAMPU[seret.tipe].nama; document.body.append(seret.hantu); siap = seret.tipe; segarSiap(); } }
   const o = { catat: false, seret: true };
@@ -419,7 +459,7 @@ async function simpanDenah() {
   const a = document.createElement('a'); a.download = 'denah-track-light.png'; a.href = c.toDataURL('image/png'); a.click();
 }
 
-segar(); segarNyala();
+document.body.dataset.bagian = 'simulasi'; ukuran(); segar(); segarNyala();
 if (P) {
   const warna = () => { const g = getComputedStyle(akar); P.warna(g.getPropertyValue('--tanda').trim(), g.getPropertyValue('--teks').trim()); kotor = true; };
   ukuran(); warna(); P.rakitan(S, G, J); document.addEventListener('tema', warna); addEventListener('resize', ukuran); document.addEventListener('keranjang', () => segarKeranjang()); addEventListener('pageshow', () => segarKeranjang());
@@ -436,17 +476,17 @@ if (P) {
     if (nama[kini] === 'listrik' && serah > 0.6) { if (!mulaiAlir) mulaiAlir = t; } else mulaiAlir = 0;
     lunak.alir = tenang ? 1 : mulaiAlir ? jepit((t - mulaiAlir) / 1600) : lunak.a > 0.02 ? lunak.alir : 0;
     pertama = false;
-    const tanda = [K.t.x, K.t.y, K.t.z, K.q.x, K.q.y, K.q.z, K.q.w, K.h, K.f, lunak.d, lunak.m, lunak.a, lunak.lepas, lunak.alir].map((v) => v.toFixed(4)).join() + JSON.stringify(s.tut || 0) + s.tutor + kini + (serah > 0.85) + bidang.w + bidang.h;
+    const tanda = [K.t.x, K.t.y, K.t.z, K.q.x, K.q.y, K.q.z, K.q.w, K.h, K.f, K.s || 0, lunak.d, lunak.m, lunak.a, lunak.lepas, lunak.alir].map((v) => v.toFixed(4)).join() + JSON.stringify(s.tut || 0) + s.tutor + kini + (serah > 0.85) + bidang.w + bidang.h;
     if (tanda !== tandaLama || kotor) {
       tandaLama = tanda; kotor = false;
       const d = lunak.d < 0.001 ? 0 : lunak.d > 0.999 ? 1 : lunak.d;
       P.suasana({ d, muncul: s.tutor ? 0 : lunak.m, arus: lunak.a, aliran: keluar(lunak.alir), tutor: s.tutor });
       if (s.tutor) P.tutorial({ ...s.tut, lepas: lunak.lepas });
-      P.pasangKamera(K); P.gambar(); label(); hitungGambar++;
+      P.pasangKamera(K); P.gambar(bidang); label(); hitungGambar++;
     }
-    const rakit = bagianRakit() && adegan[adegan.length - 1].getBoundingClientRect().bottom > innerHeight * 0.9; if (alat.hidden === rakit) alat.hidden = !rakit;
+    const rakit = bagianRakit() && adegan[adegan.length - 1].getBoundingClientRect().bottom > innerHeight * 0.9; if (alat.hidden === rakit) alat.hidden = !rakit; const usai = adegan[adegan.length - 1].getBoundingClientRect().bottom < innerHeight * 0.9; if (usai !== akar.classList.contains('is-usai')) akar.classList.toggle('is-usai', usai);
     pandu.cek(serah > 0.92 && rakit ? nama[kini] : '');
-    langkah.forEach((a) => { const on = a.hash === '#' + nama[kini]; if (on !== a.hasAttribute('aria-current')) on ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); });
+    langkah.forEach((a) => { const on = a.hash === '#' + (kini >= nama.indexOf('rel') ? 'rel' : nama[kini]); if (on !== a.hasAttribute('aria-current')) on ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'); });
     if (!akar.classList.contains('is-ready')) akar.classList.add('is-ready');
   };
   requestAnimationFrame(bingkai);
