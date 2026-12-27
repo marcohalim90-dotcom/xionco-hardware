@@ -1,0 +1,43 @@
+
+.tumpuk__daftar { width: min(100% - 2 * var(--tepi), 1860px); margin-inline: auto; display: grid; gap: calc(var(--baris) * 2); padding-bottom: calc(var(--baris) * 2); }
+.lapis { --t: 0; position: sticky; top: calc(var(--nav) + 12px + var(--n) * 14px); height: min(74svh, 660px); min-height: 440px; border-radius: var(--r-besar); overflow: hidden;
+  transform-origin: 50% 0; scale: calc(1 - var(--t) * 0.045); filter: brightness(calc(1 - var(--t) * 0.42)); background: linear-gradient(120deg, color-mix(in oklab, var(--p-foto) 93%, #fff) 0, color-mix(in oklab, var(--p-foto) 84%, #fff) 100%); box-shadow: 0 -18px 50px -30px rgb(0 0 0 / 0.55); }
+.lapis__dalam { position: absolute; inset: 0; display: grid; grid-template-columns: 5fr 7fr; color: inherit; }
+.lapis__teks { position: relative; z-index: 1; display: grid; align-content: space-between; gap: var(--baris); padding: clamp(24px, 3vw, 48px); }
+.lapis__teks .label { color: rgb(241 239 233 / 0.6); }
+.lapis__teks .hero-judul { margin-top: auto; }
+.lapis__teks .kicker { color: rgb(241 239 233 / 0.72); max-width: 34ch; }
+.lapis__bawah { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 0; padding-top: var(--baris); border-top: 1px solid rgb(255 255 255 / 0.14); }
+.lapis__bawah .angka { font-size: 13px; }
+.lapis__buka { display: inline-flex; align-items: center; gap: 10px; font: 400 11px / 16px var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.lapis__buka svg { width: 14px; height: 14px; flex: none; transition: translate 0.45s var(--gerak); }
+.lapis__gbr { position: relative; overflow: hidden; }
+.lapis:first-child .lapis__gbr::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in oklab, var(--p-foto) 92%, #fff) 0, transparent 30%); pointer-events: none; }
+.lapis__foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale 1.2s var(--gerak); }
+.lapis__produk { position: absolute; inset: 12% 8%; width: 84%; height: 76%; object-fit: contain; filter: drop-shadow(0 0 0.6px rgb(255 255 255 / 0.5)) drop-shadow(0 26px 34px rgb(0 0 0 / 0.5)); transition: scale 1.2s var(--gerak); }
+.lapis:not(:first-child) .lapis__gbr { background: radial-gradient(56% 58% at 52% 50%, rgb(255 226 184 / 0.3), rgb(255 226 184 / 0.06) 62%, transparent 76%); }
+.lapis__produk--kiri { inset: 0 auto auto 8%; width: 36%; height: 62%; object-position: 50% 0; }
+.lapis__produk--kanan { inset: 0 6% auto auto; width: 44%; height: 86%; object-position: 50% 0; }
+.lapis__produk--datar { inset: 0 4%; width: 92%; height: 100%; }
+@media (hover: hover) {
+  .lapis__dalam:hover .lapis__foto, .lapis__dalam:hover .lapis__produk { scale: 1.035; }
+  .lapis__dalam:hover .lapis__buka svg { translate: 3px -3px; }
+}
+.lapis__dalam:focus-visible { outline: 1px solid #f1efe9; outline-offset: -8px; border-radius: var(--r-besar); }
+html.tenang .lapis { position: relative; top: auto; }
+
+.jajar { --p: 0.5; position: relative; overflow: clip; padding-block: calc(var(--baris) * 5); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--baris) * 3); }
+.jajar__baris { display: flex; gap: 0.6em; width: max-content; white-space: nowrap; font: 100 clamp(44px, 7.4vw, 132px) / 1.1 var(--f-sans); color: color-mix(in oklab, var(--teks) 20%, transparent); will-change: transform; }
+.jajar__baris span { display: inline-flex; align-items: center; gap: 0.6em; }
+.jajar__baris span::after { content: ''; width: 0.14em; height: 0.14em; border-radius: 50%; background: var(--tanda); opacity: 0.8; }
+.jajar__baris--a { transform: translate3d(calc(var(--p) * -34%), 0, 0); }
+.jajar__baris--b { transform: translate3d(calc(-36% + var(--p) * 34%), 0, 0); }
+
+@media (max-width: 820px) {
+  .lapis { height: auto; min-height: 0; top: calc(var(--nav) + 8px + var(--n) * 10px); }
+  .lapis__dalam { position: relative; grid-template-columns: 1fr; }
+  .lapis__gbr { order: -1; height: 34svh; }
+  .lapis:first-child .lapis__gbr::after { background: linear-gradient(0deg, color-mix(in oklab, var(--p-foto) 92%, #fff) 0, transparent 40%); }
+  .lapis__teks { padding: 8px 20px 20px; }
+  .jajar { padding-block: calc(var(--baris) * 3); }
+}
