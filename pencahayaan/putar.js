@@ -39,7 +39,9 @@ async function mulaiPutar() {
   };
   const terdekat = (i) => { for (let d = 0; d < D.n; d++) { if (siap[i - d]) return i - d; if (siap[i + d]) return i + d; } return -1; };
 
-  const satuan = () => hero.offsetHeight / 1.5;               // bagian pembuka = 150vh
+  const TB = D.bagian || null;
+  if (TB) sections.forEach((s, i) => { if (TB[i]) s.style.height = (TB[i] * 100).toFixed(1) + 'vh'; });
+  const satuan = () => hero.offsetHeight / (TB ? TB[0] : 1.5);  // tinggi layar dalam piksel
   const nomor = (yv) => {
     const Y = D.y; if (yv <= Y[0]) return 0; if (yv >= Y[D.n - 1]) return D.n - 1;
     let a = 0, b = D.n - 1;

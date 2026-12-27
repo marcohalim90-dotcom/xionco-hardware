@@ -21,15 +21,15 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 const TONES = [
-  { name: 'Silver', tint: [0.95, 0.955, 0.96], two: true, chip: 'linear-gradient(135deg,#f4f4f1,#acaba2 52%,#dcdbd5)', text: 'Pantulan netral seperti cermin kaca biasa.' },
-  { name: 'Blessing Gold', tint: [0.686, 0.486, 0.19], two: true, chip: 'linear-gradient(135deg,#d9c489,#917b4a 52%,#bba26a)', text: 'Pantulan emas dengan nuansa hangat.' },
-  { name: 'Rose Gold', tint: [0.761, 0.445, 0.317], chip: 'linear-gradient(135deg,#dcb39c,#98765f 52%,#bf9781)', text: 'Pantulan merah muda dengan sentuhan tembaga.' },
-  { name: 'Bronze', tint: [0.423, 0.405, 0.415], chip: 'linear-gradient(135deg,#b3b0aa,#74716c 52%,#96938e)', text: 'Pantulan abu-abu asap bernuansa gelap.' },
+  { name: 'Silver', tint: [0.95, 0.955, 0.96], two: true, chip: 'linear-gradient(135deg,#f4f4f1,#acaba2 52%,#dcdbd5)', text: 'Pantulan perak yang terang dan netral.' },
+  { name: 'Blessing Gold', tint: [0.686, 0.486, 0.19], two: true, chip: 'linear-gradient(135deg,#d9c489,#917b4a 52%,#bba26a)', text: 'Kilau keemasan yang hangat.' },
+  { name: 'Rose Gold', tint: [0.761, 0.445, 0.317], chip: 'linear-gradient(135deg,#dcb39c,#98765f 52%,#bf9781)', text: 'Perpaduan pantulan merah muda dan emas.' },
+  { name: 'Bronze', tint: [0.423, 0.405, 0.415], chip: 'linear-gradient(135deg,#b3b0aa,#74716c 52%,#96938e)', text: 'Pantulan abu-abu asap yang gelap.' },
   { name: 'Natural Brown', tint: [0.666, 0.405, 0.234], chip: 'linear-gradient(135deg,#d0ac86,#8f7152 52%,#b59270)', text: 'Pantulan cokelat madu yang hangat.' },
-  { name: 'Black', tint: [0.041, 0.041, 0.047], chip: 'linear-gradient(135deg,#5a5a5c,#161616 52%,#343436)', text: 'Pantulan hitam pekat dengan permukaan mengilap.' },
-  { name: 'Ocean Blue', tint: [0.033, 0.383, 1.0], chip: 'linear-gradient(135deg,#6cb2e6,#1f6eab 52%,#3f8fca)', text: 'Pantulan biru laut yang terang.' },
-  { name: 'Emerald Jade', tint: [0.012, 0.478, 0.628], chip: 'linear-gradient(135deg,#4fc0c6,#057a83 52%,#2a9ea6)', text: 'Pantulan dengan rona hijau toska.' },
-  { name: 'Inferno Red', tint: [0.937, 0.035, 0.032], chip: 'linear-gradient(135deg,#e8625a,#a7201c 52%,#c93c35)', text: 'Pantulan merah terang yang menyala.' }
+  { name: 'Black', tint: [0.041, 0.041, 0.047], chip: 'linear-gradient(135deg,#5a5a5c,#161616 52%,#343436)', text: 'Pantulan hitam yang pekat.' },
+  { name: 'Ocean Blue', tint: [0.033, 0.383, 1.0], chip: 'linear-gradient(135deg,#6cb2e6,#1f6eab 52%,#3f8fca)', text: 'Pantulan biru seperti permukaan laut.' },
+  { name: 'Emerald Jade', tint: [0.012, 0.478, 0.628], chip: 'linear-gradient(135deg,#4fc0c6,#057a83 52%,#2a9ea6)', text: 'Pantulan hijau toska seperti batu jade.' },
+  { name: 'Inferno Red', tint: [0.937, 0.035, 0.032], chip: 'linear-gradient(135deg,#e8625a,#a7201c 52%,#c93c35)', text: 'Pantulan merah yang berani dan pekat.' }
 ];
 
 const lerp = (a, b, t) => a + (b - a) * t;
