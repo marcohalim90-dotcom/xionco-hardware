@@ -205,6 +205,9 @@ export function buatRuang(renderer, { ringan = false } = {}) {
     renderer.autoClear = false; renderer.setScissorTest(false); renderer.setClearColor(0x000000, 0); f(); renderer.setRenderTarget(s); renderer.setClearColor(c, a); renderer.setScissorTest(g); renderer.autoClear = o;
   }
 
+  const antre = [];
+  function kerja(n) { if (!antre.length) return false; diPeta(() => { while (n-- > 0 && antre.length) antre.shift()(); }); return true; }
+
   function bentuk(jenis, L, W, H) {
     ukuran = { jenis, L, W, H }; seragam.uRuang.value.set(L, H, W); lihatSeragam.uRuang.value.set(L, H, W);
     const sisi = [], l = L / 2, w = W / 2; // {o, a, b, n, bahan}: sudut asal, dua rusuk, arah hadap
@@ -244,8 +247,7 @@ export function buatRuang(renderer, { ringan = false } = {}) {
     for (const o of [dinding, isian, bD, bT]) o.geometry.dispose();
     dinding.geometry = isi(false); bD.geometry = aD.geometry = isi(true); isian.geometry = susunGeo(p.pos, pet, p.nor, p.bah, p.idx); bT.geometry = aT.geometry = susunGeo(p.pos, pet, p.nor, p.bah);
     petaT.dispose(); petaTA.dispose(); petaT = target(LT, tt, THREE.NearestFilter); petaTA = target(LT, tt, THREE.NearestFilter); lihatSeragam.uPetaT.value = petaT.texture; lihatSeragam.uPetaTA.value = petaTA.texture;
-    diPeta(() => { keTarget(petaAO, layarAO[0], true); keTarget(petaTA, layarAO[1], true); });
-    lama = null;
+    antre.length = 0; antre.push(() => keTarget(petaAO, layarAO[0], true), () => keTarget(petaTA, layarAO[1], true)); lama = null;
   }
 
   /** Tempat sorot jatuh di bidang ruang, untuk pantulannya. */
@@ -259,20 +261,24 @@ export function buatRuang(renderer, { ringan = false } = {}) {
     seragam.uKanal.value.set(l.siang ? 0 : 1, l.siang ? 1 : 0); seragam.uN.value = l.n; seragam.uFluks.value = l.fluks * tanda; keTarget(peta, layar[0]); keTarget(petaT, layar[1]);
   };
   /** lampu: [{id, a, b, arah, jenis, w}] dalam meter. Hanya yang berubah dihitung ulang. */
-  function cahaya(lampu, seret = false) {
+  function cahaya(lampu, seret = false) { // bedanya saja yang ditambah atau dikurangi
     const baru = new Map(lampu.map((l) => { const x = { a: l.a, b: l.b, arah: l.arah, n: PANGKAT[l.jenis], fluks: l.w * LUMEN }; return [l.id, { ...x, k: JSON.stringify(x) }]; }));
     if (siang) { // siang: jendela lebar di dinding kanan
       const { L, W, H } = ukuran; const x = { a: [L / 2 - 0.05, H * 0.55, -W * 0.12], b: [L / 2 - 0.05, H * 0.55, W * 0.42], arah: [-1, 0, 0], n: 1, fluks: 620 * L * W / 8, siang: 1 }; baru.set('siang', { ...x, k: JSON.stringify(x) });
     }
-    diPeta(() => {
+    {
       let ubah = 0; if (lama) { for (const [i, x] of baru) if (lama.get(i)?.k !== x.k) ubah++; for (const i of lama.keys()) if (!baru.has(i)) ubah++; }
-      if (!lama || (!seret && ubah > 0) || ubah > baru.size / 2) { keTarget(peta, null, true); keTarget(petaT, null, true); for (const x of baru.values()) satu(x, 1); }
-      else { for (const [i, x] of lama) if (baru.get(i)?.k !== x.k) satu(x, -1); for (const [i, x] of baru) if (lama.get(i)?.k !== x.k) satu(x, 1); }
-    });
+      if (!lama || ubah > baru.size) { if (lama) antre.length = 0; antre.push(() => { keTarget(peta, null, true); keTarget(petaT, null, true); }); for (const x of baru.values()) antre.push(() => satu(x, 1)); }
+      else { for (const [i, x] of lama) if (baru.get(i)?.k !== x.k) antre.push(() => satu(x, -1)); for (const [i, x] of baru) if (lama.get(i)?.k !== x.k) antre.push(() => satu(x, 1)); }
+    }
+    if (seret) kerja(1e9); // yang sedang digeser harus langsung mengikuti jari
     lama = baru; fluksTotal = lampu.reduce((t, l) => t + l.w * LUMEN, 0);
   }
   return {
-    jala, bentuk, cahaya, seragam: lihatSeragam,
+    /** program hitungan cahaya disusun lebih dulu, tanpa menahan halaman */
+    susun() { const s = renderer.getRenderTarget(); renderer.setRenderTarget(peta); const p = [...layar, ...layarAO].map((a) => renderer.compileAsync(a, kameraBakar)); renderer.setRenderTarget(s); return p; },
+    jala, bentuk, cahaya, kerja, get antre() { return antre.length; },
+    seragam: lihatSeragam,
     siang(v) { if (siang !== v) { siang = v; lihatSeragam.uSiang.value = v; lama = null; } },
     /** terang dasar: pantulan kasar dari semua lampu, ditambah sedikit cahaya malam supaya bentuk ruang tetap terbaca */
     suasana() {
